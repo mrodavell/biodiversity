@@ -11,6 +11,7 @@ export const getBoundaryKey = (value?: string | null): string => {
     const normalizedValue = normalizeCampusName(value);
 
     if (!normalizedValue) return '';
+    if (normalizedValue.includes('agila')) return 'agilastpark';
     if (normalizedValue.includes('ustpcdo') || normalizedValue.includes('cdo')) return 'ustpcdo';
     if (normalizedValue.includes('ustpvillanueva') || normalizedValue.includes('villanueva')) return 'ustpvillanueva';
     if (normalizedValue.includes('ustpclaveria') || normalizedValue.includes('claveria')) return 'ustpclaveria';

@@ -295,6 +295,13 @@ export const ustpAlubijidBoundary = {
         ],
       },
     },
+  ],
+};
+
+export const ustpAgilaStParkBoundary = {
+  type: "FeatureCollection",
+  name: "USTP-AGILA S & T Park",
+  features: [
     {
       type: "Feature",
       properties: {
@@ -343,4 +350,6 @@ export const campusBoundaryMap = {
   ustppanaon: ustpPanaonBoundary,
   ustpalubijid: ustpAlubijidBoundary,
   alubijid: ustpAlubijidBoundary,
+  ustpagilastpark: ustpAgilaStParkBoundary,
+  agilastpark: ustpAgilaStParkBoundary,
 };

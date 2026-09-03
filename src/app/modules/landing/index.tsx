@@ -28,6 +28,7 @@ import oroquietaFeather from '../../../assets/feathers/Oroquieta.png';
 import panaonFeather from '../../../assets/feathers/Panaon.png';
 import { ICampus, ICampusSpecies } from "../../core/interfaces/common.interface";
 import { supabase } from "../../core/lib/supabase";
+import { getCampusIdsToQuery } from "../../core/constants/linked-campuses";
 import { SpeciesCategory } from "../../core/enums/species";
 import { toast } from "react-toastify";
 
@@ -113,7 +114,7 @@ export default function Landing() {
                 .from(table)
                 .select("*, campusData:campus(*), speciesData:species(*)")
                 .order("campus", { ascending: true })
-                .eq("campus", campusId)
+                .in("campus", getCampusIdsToQuery(campusId))
                 .is("deleted_at", null);
 
             if (response.error) {
