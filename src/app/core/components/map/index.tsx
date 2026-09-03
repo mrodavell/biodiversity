@@ -6,6 +6,12 @@ import { GeoJSON, MapContainer, Marker, TileLayer, useMap, ZoomControl, Tooltip 
 import { toast } from 'react-toastify';
 import { mapLayers } from '../../constants/osm-maptiler';
 import { campusBoundaryMap } from '../../constants/boundaries';
+import {
+    normalizeCampusName,
+    getBoundaryKey,
+    extractBoundaryGeometries,
+    isPointInsideBoundaryGeometry,
+} from '../../utils/geo';
 import mapPin from '../../../../assets/pin2.png'
 import schoolPin from '../../../../assets/schoolmap-pin.png'
 import birdIcon from '../../../../assets/pngs/bird.png'
@@ -97,8 +103,6 @@ const createCategoryIcon = (category: string | undefined, opacity: number = 1) =
     });
 };
 
-const normalizeCampusName = (value?: string | null) => value?.toLowerCase().replace(/[^a-z0-9]+/g, '') ?? '';
-
 const isUstpCdoCampus = (name?: string | null) => {
     const normalized = normalizeCampusName(name);
     return normalized.includes('ustpcdo') || (normalized.includes('ustp') && normalized.includes('cdo'));
@@ -128,77 +132,6 @@ const resolveLatLng = (first: number, second: number): [number, number] | null =
     if (isValidLatLng(first, second)) return [first, second];
     if (isValidLatLng(second, first)) return [second, first];
     return null;
-};
-
-type BoundaryGeometry = {
-    type: 'Polygon' | 'MultiPolygon';
-    coordinates: number[][][] | number[][][][];
-};
-
-const extractBoundaryGeometries = (boundary: unknown): BoundaryGeometry[] => {
-    if (!boundary || typeof boundary !== 'object') return [];
-
-    const boundaryData = boundary as {
-        type?: string;
-        features?: Array<{ geometry?: { type?: string; coordinates?: unknown } }>;
-        geometry?: { type?: string; coordinates?: unknown };
-        coordinates?: unknown;
-    };
-
-    if (boundaryData.type === 'FeatureCollection' && Array.isArray(boundaryData.features)) {
-        return boundaryData.features
-            .map((feature) => feature.geometry)
-            .filter((geometry): geometry is BoundaryGeometry => Boolean(geometry && (geometry.type === 'Polygon' || geometry.type === 'MultiPolygon')));
-    }
-
-    if (boundaryData.type === 'Feature' && boundaryData.geometry && (boundaryData.geometry.type === 'Polygon' || boundaryData.geometry.type === 'MultiPolygon')) {
-        return [boundaryData.geometry as BoundaryGeometry];
-    }
-
-    if (boundaryData.type === 'Polygon' || boundaryData.type === 'MultiPolygon') {
-        return [{
-            type: boundaryData.type,
-            coordinates: boundaryData.coordinates as number[][][] | number[][][][],
-        }];
-    }
-
-    return [];
-};
-
-const isPointInsideRing = (lat: number, lng: number, ring: number[][]) => {
-    if (!Array.isArray(ring) || ring.length < 3) return false;
-
-    let inside = false;
-
-    for (let i = 0, j = ring.length - 1; i < ring.length; j = i, i += 1) {
-        const xi = Number(ring[i][0]);
-        const yi = Number(ring[i][1]);
-        const xj = Number(ring[j][0]);
-        const yj = Number(ring[j][1]);
-
-        const intersects = ((yi > lat) !== (yj > lat))
-            && (lng < ((xj - xi) * (lat - yi)) / ((yj - yi) || Number.EPSILON) + xi);
-
-        if (intersects) inside = !inside;
-    }
-
-    return inside;
-};
-
-const isPointInsideBoundaryGeometry = (lat: number, lng: number, geometry: BoundaryGeometry) => {
-    if (geometry.type === 'Polygon') {
-        const [outerRing, ...holes] = geometry.coordinates as number[][][];
-        if (!isPointInsideRing(lat, lng, outerRing)) return false;
-
-        return !holes.some((hole) => isPointInsideRing(lat, lng, hole));
-    }
-
-    return (geometry.coordinates as number[][][][]).some((polygon) => {
-        const [outerRing, ...holes] = polygon;
-        if (!isPointInsideRing(lat, lng, outerRing)) return false;
-
-        return !holes.some((hole) => isPointInsideRing(lat, lng, hole));
-    });
 };
 
 type MapViewControllerProps = {
@@ -261,19 +194,6 @@ const MapComponent: FC<MapComponentProps> = ({
     });
     const [imageLoaded, setImageLoaded] = useState<boolean>(false);
     const selectedCampus = campuses.find((campus) => String(campus.id) === String(campusId));
-    const getBoundaryKey = (value?: string | null) => {
-        const normalizedValue = normalizeCampusName(value);
-
-        if (!normalizedValue) return '';
-        if (normalizedValue.includes('ustpcdo') || normalizedValue.includes('cdo')) return 'ustpcdo';
-        if (normalizedValue.includes('ustpvillanueva') || normalizedValue.includes('villanueva')) return 'ustpvillanueva';
-        if (normalizedValue.includes('ustpclaveria') || normalizedValue.includes('claveria')) return 'ustpclaveria';
-        if (normalizedValue.includes('ustpjasaan') || normalizedValue.includes('jasaan')) return 'ustpjasaan';
-        if (normalizedValue.includes('ustporoquieta') || normalizedValue.includes('oroquieta')) return 'ustporoquieta';
-        if (normalizedValue.includes('ustppanaon') || normalizedValue.includes('panaon')) return 'ustppanaon';
-
-        return normalizedValue;
-    };
 
     const boundaryLookupCandidates = [
         getBoundaryKey(campusId ? String(campusId) : ''),

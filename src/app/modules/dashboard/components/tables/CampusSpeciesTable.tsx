@@ -23,6 +23,7 @@ import { useCampusSpeciesStore } from "../../../../core/zustand/campus-species";
 import Species from "../../../../core/components/speciesdetails";
 import { supabase } from "../../../../core/lib/supabase";
 import * as XLSX from "xlsx";
+import { getRandomPointInCampusBoundary } from "../../../../core/utils/geo";
 
 
 const CampusSpeciesTable = () => {
@@ -291,8 +292,8 @@ const CampusSpeciesTable = () => {
             }
 
             const expectedHeaders = templateAction === 'update'
-                ? ['species_common_name', 'campus_species_id', 'longitude', 'latitude']
-                : ['species_common_name', 'species_id', 'longitude', 'latitude'];
+                ? ['species_common_name', 'category', 'campus_species_id', 'longitude', 'latitude']
+                : ['species_common_name', 'category', 'species_id', 'longitude', 'latitude'];
             const expectedTemplateType = templateAction === 'update' ? 'bulk update' : 'bulk insert';
             const hasCorrectTemplateType = templateAction === 'update'
                 ? normalizedRows.some((row) => row.some((value) => value.toLowerCase().includes('campus species id')))
@@ -302,7 +303,7 @@ const CampusSpeciesTable = () => {
                 toast.error(`The selected file is not a ${expectedTemplateType} template.`);
                 return;
             }
-            const headerIndex = normalizedRows.findIndex((row) => row[0]?.toLowerCase() === expectedHeaders[0] && row[1]?.toLowerCase() === expectedHeaders[1] && row[2]?.toLowerCase() === expectedHeaders[2] && row[3]?.toLowerCase() === expectedHeaders[3]);
+            const headerIndex = normalizedRows.findIndex((row) => row[0]?.toLowerCase() === expectedHeaders[0] && row[1]?.toLowerCase() === expectedHeaders[1] && row[2]?.toLowerCase() === expectedHeaders[2] && row[3]?.toLowerCase() === expectedHeaders[3] && row[4]?.toLowerCase() === expectedHeaders[4]);
 
             if (headerIndex === -1) {
                 toast.error('The selected file does not match the expected campus species template headers.');
@@ -315,17 +316,26 @@ const CampusSpeciesTable = () => {
             let updatedCount = 0;
             let insertedCount = 0;
             let notifiedFallback = false;
+            const campusForUpload = campuses.find((candidate) => String(candidate.id) === String(campusIdToUse));
 
             for (const row of dataRows) {
-                const identifier = row[1] ?? '';
-                const rawLongitude = row[2] ?? '';
-                const rawLatitude = row[3] ?? '';
-                const longitudeValue = rawLongitude === '' ? null : Number(rawLongitude);
-                const latitudeValue = rawLatitude === '' ? null : Number(rawLatitude);
+                const identifier = row[2] ?? '';
+                const rawLongitude = row[3] ?? '';
+                const rawLatitude = row[4] ?? '';
+                let longitudeValue = rawLongitude === '' ? null : Number(rawLongitude);
+                let latitudeValue = rawLatitude === '' ? null : Number(rawLatitude);
 
                 if (!identifier || (rawLongitude !== '' && Number.isNaN(longitudeValue)) || (rawLatitude !== '' && Number.isNaN(latitudeValue))) {
                     invalidRows.push(`Row ${dataRows.indexOf(row) + 2}`);
                     continue;
+                }
+
+                if (longitudeValue === null || latitudeValue === null) {
+                    const generated = getRandomPointInCampusBoundary(campusForUpload?.campus);
+                    const fallbackLongitude = Number(campusForUpload?.longitude);
+                    const fallbackLatitude = Number(campusForUpload?.latitude);
+                    longitudeValue = generated?.longitude ?? (Number.isFinite(fallbackLongitude) ? fallbackLongitude : null);
+                    latitudeValue = generated?.latitude ?? (Number.isFinite(fallbackLatitude) ? fallbackLatitude : null);
                 }
 
                 if (templateAction === 'insert') {
@@ -643,6 +653,21 @@ const CampusSpeciesTable = () => {
     }, [getData, isIncludeArchived])
 
 
+    const resolveCoordinatesForCampus = (campusId: string | number, longitude: string | number, latitude: string | number): { longitude: string | number; latitude: string | number } => {
+        if (String(longitude ?? '').trim() !== '' && String(latitude ?? '').trim() !== '') {
+            return { longitude, latitude };
+        }
+
+        const campus = campuses.find((candidate) => String(candidate.id) === String(campusId));
+        const generated = getRandomPointInCampusBoundary(campus?.campus);
+
+        if (generated) {
+            return { longitude: generated.longitude, latitude: generated.latitude };
+        }
+
+        return { longitude: campus?.longitude ?? '', latitude: campus?.latitude ?? '' };
+    };
+
     const formik = useFormik({
         initialValues: {
             campus: '',
@@ -652,10 +677,13 @@ const CampusSpeciesTable = () => {
         },
         validationSchema: campusSpeciesSchema,
         onSubmit: async (values) => {
+            const coordinates = resolveCoordinatesForCampus(values.campus, values.longitude, values.latitude);
+            const submissionValues = { ...values, ...coordinates };
+
             if (action === 'edit') {
-                editCampusSpecie(values);
+                editCampusSpecie(submissionValues);
             } else {
-                createCampusSpecie(values);
+                createCampusSpecie(submissionValues);
                 formik.setFieldValue('longitude', '');
                 formik.setFieldValue('latitude', '');
                 formik.setFieldValue('species', '');
@@ -1021,25 +1049,23 @@ const CampusSpeciesTable = () => {
                                             <span className="text-sm">Setup Map Coordinates and Zoom Level</span>
                                             <TextField
                                                 type="number"
-                                                placeholder="Latitude"
+                                                placeholder="Latitude (leave blank to auto-generate)"
                                                 className="input-sm"
                                                 name="latitude"
                                                 onChange={formik.handleChange}
                                                 value={formik.values.latitude}
                                                 error={!!formik.errors.latitude && formik.touched.latitude}
                                                 errorText={formik.errors.latitude}
-                                                required
                                             />
                                             <TextField
                                                 type="number"
-                                                placeholder="Longitude"
+                                                placeholder="Longitude (leave blank to auto-generate)"
                                                 className="input-sm"
                                                 name="longitude"
                                                 onChange={formik.handleChange}
                                                 value={formik.values.longitude}
                                                 error={!!formik.errors.longitude && formik.touched.longitude}
                                                 errorText={formik.errors.longitude}
-                                                required
                                             />
                                             <button onClick={handleMapLocation} type="button" className="btn btn-sm btn-info text-white w-full">
                                                 <span className="ml-2">Set Coordinates with Map</span>
