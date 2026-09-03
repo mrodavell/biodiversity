@@ -10,6 +10,25 @@ import { TAnimalsDetails, TInsectDetails, TPlantsDetails } from '../../types/com
 import AnimalsDetails from '../../../modules/dashboard/details/AnimalsDetails';
 import PlantsDetails from '../../../modules/dashboard/details/PlantsDetails';
 import InsectsDetails from '../../../modules/dashboard/details/InsectsDetails';
+import birdIcon from '../../../../assets/pngs/bird.png';
+import batIcon from '../../../../assets/pngs/bat.png';
+import treeIcon from '../../../../assets/pngs/tree.png';
+import mangroveIcon from '../../../../assets/pngs/mangrove.png';
+import butterflyIcon from '../../../../assets/pngs/butterfly.png';
+import dragonflyIcon from '../../../../assets/pngs/dragonfly.png';
+import damselflyIcon from '../../../../assets/pngs/damselfly.png';
+import frogIcon from '../../../../assets/pngs/frog.png';
+
+const speciesIconMap: Record<string, string> = {
+    birds: birdIcon,
+    bats: batIcon,
+    trees: treeIcon,
+    mangroves: mangroveIcon,
+    butterfly: butterflyIcon,
+    dragonfly: dragonflyIcon,
+    damselfly: damselflyIcon,
+    frogs: frogIcon,
+};
 
 interface SpeciesProps {
     specie?: ISpecies;
@@ -19,9 +38,20 @@ const SpeciesDetails: React.FC<SpeciesProps> = ({ specie }) => {
 
     const [images, setImages] = useState<IImages[]>([])
     const [imageLoaded, setImageLoaded] = React.useState<boolean>(false);
+    const [isUsingFallbackImage, setIsUsingFallbackImage] = React.useState<boolean>(!Boolean(specie?.gdriveid));
     const [selectedImage, setSelectedImage] = React.useState<string>('');
     const [imageModal, setImageModal] = React.useState<boolean>(false);
     const toggleImageModal = () => setImageModal(!imageModal);
+
+    const getSpecieIconFallback = () => {
+        const category = specie?.category?.toLowerCase() || '';
+        return speciesIconMap[category] || fallbackImage;
+    };
+
+    const primaryImageSrc = specie?.gdriveid
+        ? `https://drive.google.com/thumbnail?id=${specie.gdriveid}&sz=w1000`
+        : getSpecieIconFallback();
+    const canOpenImageModal = Boolean(specie?.gdriveid) && !isUsingFallbackImage;
 
     const handleImageModal = (image: string) => {
         setSelectedImage(image);
@@ -54,6 +84,10 @@ const SpeciesDetails: React.FC<SpeciesProps> = ({ specie }) => {
         getSpecieImages();
     }, [])
 
+    useEffect(() => {
+        setIsUsingFallbackImage(!Boolean(specie?.gdriveid));
+    }, [specie?.gdriveid]);
+
     return <Fragment>
         {imageModal && <ImageModal isOpen={imageModal} onClose={toggleImageModal}>
             <div className="flex flex-col items-center justify-center w-full h-full">
@@ -65,70 +99,63 @@ const SpeciesDetails: React.FC<SpeciesProps> = ({ specie }) => {
             </div>
         </ImageModal>
         }
-        <div className="flex flex-col">
-            <div className="grid grid-cols-4 gap-4">
-                <div className="p-3 flex flex-col">
+        <div className="flex flex-col p-2 sm:p-4">
+            <div className="grid grid-cols-1 lg:grid-cols-4 gap-3 sm:gap-4">
+                <div className="p-2 sm:p-3 flex flex-col">
                     {!imageLoaded && <div className="w-full bg-gray-200 animate-pulse">
-                        <div className="flex justify-center items-center min-h-52">
-                            <span className="text-gray-400">Loading...</span>
+                        <div className="flex justify-center items-center min-h-32 sm:min-h-52">
+                            <span className="text-gray-400 text-sm">Loading...</span>
                         </div>
                     </div>
                     }
-                    {specie?.gdriveid &&
-                        <img
-                            src={`https://drive.google.com/thumbnail?id=${specie?.gdriveid}&sz=w1000`}
-                            alt={specie?.commonName ?? ''}
-                            onLoad={() => setImageLoaded(true)}
-                            className={`hover:cursor-pointer hover:opacity-90 ${imageLoaded ? 'block' : 'hidden'}`}
-                            onError={e => e.currentTarget.src = fallbackImage}
-                            onClick={() => handleImageModal(`https://drive.google.com/thumbnail?id=${specie?.gdriveid}&sz=w1000`)}
-                        />
-                    }
-                    {
-                        !specie?.gdriveid &&
-                        <div className="flex justify-center">
-                            <img
-                                src={`https://drive.google.com/thumbnail?id=${specie?.gdriveid}&sz=w1000`}
-                                alt={specie?.commonName ?? ''}
-                                onLoad={() => setImageLoaded(true)}
-                                className={`hover:cursor-pointer hover:opacity-90 ${imageLoaded ? 'block' : 'hidden'}`}
-                                onError={e => e.currentTarget.src = fallbackImage}
-                            />
+                    <img
+                        src={primaryImageSrc}
+                        alt={specie?.commonName ?? ''}
+                        onLoad={() => setImageLoaded(true)}
+                        className={`${canOpenImageModal ? 'hover:cursor-pointer hover:opacity-90' : ''} ${imageLoaded ? 'block' : 'hidden'}`}
+                        onError={e => {
+                            setIsUsingFallbackImage(true);
+                            e.currentTarget.src = getSpecieIconFallback();
+                        }}
+                        onClick={() => {
+                            if (canOpenImageModal) {
+                                handleImageModal(primaryImageSrc);
+                            }
+                        }}
+                    />
+                    <div className="flex flex-col justify-start mt-2 gap-y-1 border-[1px] rounded-md p-1.5 sm:p-2">
+                        <div className="flex flex-row gap-x-2 border-b-[1px] pb-1 sm:pb-2">
+                            <span className="font-semibold text-sm">Kingdom: </span>
+                            <h5 className="text-sm sm:text-base">{specie?.kingdom}</h5>
                         </div>
-                    }
-                    <div className="flex flex-col justify-start mt-2 gap-y-1 border-[1px] rounded-md p-2">
-                        <div className="flex flex-row gap-x-2 border-b-[1px] pb-2">
-                            <span className="font-semibold">Kingdom: </span>
-                            <h5 className="text-md">{specie?.kingdom}</h5>
+                        <div className="flex flex-row gap-x-2 border-b-[1px] pb-1 sm:pb-2">
+                            <span className="font-semibold text-sm">Phylum: </span>
+                            <h5 className="text-sm sm:text-base">{specie?.phylum}</h5>
                         </div>
-                        <div className="flex flex-row gap-x-2 border-b-[1px] pb-2">
-                            <span className="font-semibold">Phylum: </span>
-                            <h5 className="text-md">{specie?.phylum}</h5>
+                        <div className="flex flex-row gap-x-2 border-b-[1px] pb-1 sm:pb-2">
+                            <span className="font-semibold text-sm">Class: </span>
+                            <h5 className="text-sm sm:text-base">{specie?.class}</h5>
                         </div>
-                        <div className="flex flex-row gap-x-2 border-b-[1px] pb-2">
-                            <span className="font-semibold">Class: </span>
-                            <h5 className="text-md">{specie?.class}</h5>
+                        <div className="flex flex-row gap-x-2 border-b-[1px] pb-1 sm:pb-2">
+                            <span className="font-semibold text-sm">Order: </span>
+                            <h5 className="text-sm sm:text-base">{specie?.order}</h5>
                         </div>
-                        <div className="flex flex-row gap-x-2 border-b-[1px] pb-2">
-                            <span className="font-semibold">Order: </span>
-                            <h5 className="text-md">{specie?.order}</h5>
+                        <div className="flex flex-row gap-x-2 border-b-[1px] pb-1 sm:pb-2">
+                            <span className="font-semibold text-sm">Family: </span>
+                            <h5 className="text-sm sm:text-base">{specie?.family}</h5>
                         </div>
-                        <div className="flex flex-row gap-x-2 border-b-[1px] pb-2">
-                            <span className="font-semibold">Family: </span>
-                            <h5 className="text-md">{specie?.family}</h5>
-                        </div>
-                        <div className="flex flex-row gap-x-2 pb-2">
-                            <span className="font-semibold">Genus: </span>
-                            <h5 className="text-md">{specie?.genus}</h5>
+                        <div className="flex flex-row gap-x-2 pb-1 sm:pb-2">
+                            <span className="font-semibold text-sm">Genus: </span>
+                            <h5 className="text-sm sm:text-base">{specie?.genus}</h5>
                         </div>
                     </div>
                 </div>
-                <div className="col-span-3">
+                <div className="lg:col-span-3">
                     <div className="flex flex-col">
-                        <span className='text-xs'>Scientific name</span>
-                        <h5 className="card-title italic text-lg">{specie?.scientificName}</h5>
+                        <span className='text-sm sm:text-base'>Scientific name</span>
+                        <h5 className="card-title italic text-lg sm:text-2xl">{specie?.scientificName}</h5>
                     </div>
-                    <p className="card-text text-justify pl-2 mt-2 text-sm">{specie?.description}</p>
+                    <p className="card-text text-justify pl-1 sm:pl-2 mt-2 text-sm sm:text-base">{specie?.description}</p>
                     <div className="flex flex-col flex-wrap gap-2">
                         {animalsList.includes(specie?.category?.toLowerCase() ?? "") &&
                             <AnimalsDetails specie={specie as ISpecies<TAnimalsDetails>} />
@@ -140,11 +167,15 @@ const SpeciesDetails: React.FC<SpeciesProps> = ({ specie }) => {
                             <InsectsDetails specie={specie as ISpecies<TInsectDetails>} />
                         }
                     </div>
-                    <div className="divider"></div>
-                    <div className="flex flex-1 flex-col">
-                        <span className='text-lg font-semibold'>Captured Images</span>
-                        <SliderComponent items={images} />
-                    </div>
+                    {images.length > 0 && (
+                        <>
+                            <div className="divider my-2 sm:my-4"></div>
+                            <div className="flex flex-1 flex-col">
+                                <span className='text-base sm:text-lg font-semibold'>Captured Images</span>
+                                <SliderComponent items={images} />
+                            </div>
+                        </>
+                    )}
                 </div>
             </div>
         </div>
